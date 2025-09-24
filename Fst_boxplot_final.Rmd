@@ -1,0 +1,31 @@
+---
+title: "Fst_boxplot"
+author: "JNN"
+date: "2025-09-12"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## load the required libraries
+```{r}
+library(ggplot2)
+```
+##Import the data
+```{r}
+Fst_data <- read.csv("Fst_data.csv", header = TRUE)
+```
+##use ggplot to plot a box plot to show trend
+```{r}
+Fst_boxplot <- ggplot(Fst_data, aes(x = Year_range, y = Fst, fill = Region)) + geom_boxplot(position = position_dodge(width = 0.8)) + labs(title = "Variation of Fst by Region and Time", x = "Region", y = "Genetic differentiation(Fst)") + theme(axis.text.x = element_text(angle = 45, hjust = 1))
+Fst_boxplot
+```
+## Add our custom script
+```{r}
+Fst_boxplot_final <- Fst_boxplot + theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank(), panel.background = element_rect(fill = "white"), axis.line.x = element_line(color = "black", size = 0.5), axis.line.y = element_line(color = "black", size = 0.5)) + theme(plot.title = element_text(hjust = 0.5)) + theme(axis.title.y = element_text(face = "bold")) + theme(axis.text.x = element_text(face = "bold")) + theme(axis.text.y = element_text(face = "bold")) + theme(axis.title.x = element_text(face = "bold"))
+Fst_boxplot_final
+```
+
+

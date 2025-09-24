@@ -1,0 +1,63 @@
+---
+title: "Buble plot"
+author: "JNN"
+date: "2025-09-03"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+## Load the required library
+```{r}
+library(ggplot2)
+```
+##Import the dataset
+```{r}
+He_data2 <- read.csv("He_complete_Aug.csv")
+```
+##plot the buble plot and color the circles by marker
+##Add jitter to avoid overlap
+```{r}
+He_buble_plot <- ggplot(He_data2, aes(x = Year, y = He, size = Sample.size, colour = Markers)) + geom_point(alpha = 0.7, position = position_jitter(width = 0.8, height = 0)) + facet_wrap(~Region) + scale_size_continuous(range = c(3, 12)) + theme_minimal(base_size = 14) + scale_x_continuous(breaks = sort(unique(He_data2$Year)), minor_breaks = NULL) + labs(x = "Year", y = "Expected Heterozygosity(He)", size = "Sample size", title = " Temporal trends in expected heterozygosity (He)") + theme(axis.text.x = element_text(angle = 45, hjust = 1)) + theme(panel.grid.major = element_line(), panel.grid.minor = element_blank(), panel.background = element_rect(fill = "white"), axis.line.x = element_line(color = "black", size = 0.5), axis.line.y = element_line(color = "black", size = 0.5)) + theme(plot.title = element_text(hjust = 0.5)) + theme(axis.title.y = element_text(face = "bold")) + theme(axis.text.x = element_text(face = "bold")) + theme(axis.text.y = element_text(face = "bold")) + theme(axis.title.x = element_text(face = "bold")) + theme(legend.key.size = unit(1.2, "cm"))
+He_buble_plot
+```
+## Add error bars to display 95% CI
+```{r}
+ He_buble_plot_errbars <- ggplot(He_data2, aes(x = Year, y = He, size = Sample.size, colour = Markers)) + geom_point(alpha = 0.7, position = pj) + geom_linerange(aes(ymin = Lower, ymax = Upper), color = "black", size = 0.8, position = pj) + facet_wrap(~Region) + scale_size_continuous(range = c(3, 12)) + theme_minimal(base_size = 14) + scale_x_continuous(breaks = sort(unique(He_data2$Year)), minor_breaks = NULL) + labs(x = "Year", y = "Expected Heterozygosity(He)", size = "Sample size", title = " Buble plot of He by Region and Time") + theme(axis.text.x = element_text(angle = 45, hjust = 1))
+He_buble_plot_errbars
+```
+## We conduct a weighted linear regression of He against Year. Weighted by sample size
+```{r}
+regression_Region <- He_data2 %>% group_by(Region) %>% group_modify(~ tidy(lm(He ~ Year, data = ., weights = Sample.size))) %>% ungroup()
+regression_Region
+```
+## Since two studies used different markers to assess He in the coast we conducte a separate analysis by marker type in the coast
+```{r}
+coast_regression <- He_data2 %>% filter(Region == "Coast") %>% group_by(Markers) %>% group_modify(~ tidy(lm(He ~ Year, data = ., weights = Sample.size))) %>% ungroup()
+coast_regression
+```
+## We also want to test if the He estimates by msp2, and ama1 are significantly different from the He estimates by microsatellites. We firts test the assumptions of normality using Shapiro-Wilk test: if p < 0.05, the data is not normally distributed. If p > 0.05 then the data follows normal distribution.
+```{r}
+by(He_data2$He, He_data2$Markers, shapiro.test)
+```
+##Alternatively we can use the Q-Q plots
+```{r}
+ggplot(He_data2, aes(sample = He)) + stat_qq() + stat_qq_line() + facet_wrap(~ Markers, scales = "free") + theme_minimal()
+```
+## We will opt for a non parametric (Kruskal-Wallis test) test since the assumptions of normality for anova are violated.
+```{r}
+kruskal.test(He ~ Markers, data = He_data2)
+```
+## Since P < 0.05, we conduct a post hoc pairwise wilcox test adjusting for Type I error using Benjamini-Hochberg(BH)
+```{r}
+pairwise.wilcox.test(He_data2$He, He_data2$Markers, p.adjust.method = "BH")
+```
+## Check whether sample size is a covariate
+```{r}
+m1 <- metagen(He, seTE = se, data = He_data2, studlab = Study, sm = "SMD", method.tau = "REML")
+m_reg <- metareg(m1, ~ Sample.size)
+m_reg
+```
+
+

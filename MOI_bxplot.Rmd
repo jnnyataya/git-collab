@@ -1,0 +1,88 @@
+---
+title: "Spatio-temporal dynamics in MOI"
+author: "JNN"
+date: "2025-08-31"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+## load relevant libraries
+```{r}
+library(ggplot2)
+library(dplyr)
+library(broom)
+library(ggpubr)
+library(purrr)
+```
+##load the data and remove irrevant columns and regions with insufficient data points to estimate median and confident levels (one data point such as low risk and arid and semi-arid region)
+```{r}
+moi_data <- read.csv("MOI_data.csv", header = TRUE)
+moi_data <- moi_data %>% filter(!is.na(MOI), !is.na(Region), !is.na(Year_range)) ##removes missing data
+moi_data <- moi_data[-c(19:20), -c(1,3)] ##removes columns not needed for subsequent analysis
+```
+##plot a box plot grouped by year range for the distribution MOI
+```{r}
+moi_box_plot <- ggplot(moi_data, aes(x = Region, y = MOI, fill = Year_range)) + geom_boxplot(position = position_dodge(width = 0.8)) + labs(title = "Distribution of MOI by Region and Time", x = "Region", y = "Multiplicity of Infection", fill = "Year_range") + theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+## We add the custom script for appearance
+```{r}
+moi_box_plot_final <- moi_box_plot + theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank(), panel.background = element_rect(fill = "white"), axis.line.x = element_line(color = "black", size = 0.5), axis.line.y = element_line(color = "black", size = 0.5)) + theme(plot.title = element_text(hjust = 0.5)) + theme(axis.title.y = element_text(face = "bold")) + theme(axis.text.x = element_text(face = "bold")) + theme(axis.text.y = element_text(face = "bold")) + theme(axis.title.x = element_text(face = "bold"))
+moi_box_plot_final
+```
+## You can also show the median MOI in different regions by year
+```{r}
+median_moi <- moi_data %>% group_by(Region, Year_range) %>% summarise(median_moi = median(MOI, na.rm = TRUE), n = n(), .groups = "drop")
+median_moi
+```
+## Using kruskal wallis to test the difference in midian MOI in different regions between different year ranges
+```{r}
+kruskal_results <- moi_data %>% group_by(Region) %>% summarise(test = list(kruskal.test(MOI ~ Year_range, data = cur_data())), .groups = "drop") %>% mutate(result = map(test, tidy)) %>% unnest(result) %>% select(Region, statistic, p.value, method)
+kruskal_results
+```
+##Insert the p values obtained from the kruskalis wallis ranksum test on the plots
+```{r}
+pvals_moi <-moi_data %>% group_by(Region) %>% summarise(broom::tidy(kruskal.test(MOI ~ Year_range, data = cur_data())), .groups = "drop")
+pvals_moi
+```
+##Specify the y position
+```{r}
+ypos <- moi_data %>% group_by(Region) %>% summarise(ypos = max(moi_data$MOI, na.rm = TRUE) + 0.3)
+pvals_moi <- left_join(pvals_moi, ypos, by = "Region")
+```
+##Specify the x position 
+```{r}
+pvals_moi <- pvals_moi %>% mutate(x = case_when(Region == "Coastal" ~ 1, Region == "Highlands" ~ 2, Region == "Lake Basin" ~ 3), ypos = max(moi_data$MOI) + 0.3)
+pvals_moi
+```
+##Make the plot including the p values
+```{r}
+moi_box_plot_final + geom_text(data = pvals_moi, aes(x = x, y = ypos, label = paste0("p = ", signif(p.value, 3))), inherit.aes = FALSE)
+```
+## generate a dataframe of median moi by region and year range.
+```{r}
+median_moi <- moi_data %>% group_by(Region, Year_range) %>% summarise(median_moi = median(MOI, na.rm = TRUE), n = n()) %>% arrange(Region, Year_range)
+median_moi
+```
+## i tried the same plot but assign the year range to the x axis, it looks much better!
+```{r}
+moi_boxplot2 <- ggplot(moi_data, aes(x = Year_range, y = MOI, fill = Region)) + geom_boxplot(position = position_dodge(width = 0.8)) + labs(title = "Distribution of MOI by Region and Time", x = "Time", y = "Multiplicity of Infection", fill = "Region") + theme(axis.text.x = element_text(angle = 45, hjust = 1))
+moi_boxplot2
+```
+##Add the custom appearance script
+```{r}
+moi_boxplot2_final <- moi_boxplot2 + theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank(), panel.background = element_rect(fill = "white"), axis.line.x = element_line(color = "black", size = 0.5), axis.line.y = element_line(color = "black", size = 0.5)) + theme(plot.title = element_text(hjust = 0.5)) + theme(axis.title.y = element_text(face = "bold")) + theme(axis.text.x = element_text(face = "bold")) + theme(axis.text.y = element_text(face = "bold")) + theme(axis.title.x = element_text(face = "bold"))
+moi_boxplot2_final
+```
+## Compare the difference in MOI between regions in different years
+```{r}
+kruskal_results2 <- moi_data %>% group_by(Year_range) %>% summarise(test = list(kruskal.test(MOI ~ Region, data = cur_data())), .groups = "drop") %>% mutate(result = map(test, tidy)) %>% unnest(result) %>% select(Year_range, statistic, p.value, method)
+kruskal_results2
+```
+##Compare the kruskal-wallis test by Year_range
+```{r}
+moi_boxplot2_final + geom_text(data = kruskal_results2, aes(x = Year_range, y = max(moi_data$MOI, na.rm = TRUE) + 0.5, label = paste0("p = ", signif(kruskal_results2$p.value,3))), inherit.aes = FALSE)
+```
+
+

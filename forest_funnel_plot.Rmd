@@ -1,0 +1,88 @@
+---
+title: "Forest_plot_Aug24"
+author: "JNN"
+date: "2025-08-27"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+## Load the required library
+```{r}
+library(meta)
+```
+##set the working directory and import the data
+```{r}
+setwd("C:/Users/Josphat.Nyataya/OneDrive - USAMRU Kenya/Desktop/Desktop/R_analyses_2024/Review_Article_R analyses/Reviewer")
+He_data <- read.csv("He_complete_Aug24.csv")
+```
+## Add an additional column for the standard error and make a meta object for plotting the forest tree. Including the argument "subgroup" allows the analsysis by specified group 
+```{r}
+He_data$se <- (He_data$Upper - He_data$Lower) / (2 *1.96)
+meta_object <- metagen(TE = He_data$He, seTE = He_data$se, studlab = He_data$Study, sm = "He", common = FALSE, random = TRUE, method.tau = "REML", data = He_data, subgroup = Region)
+```
+##Plot the forest plot
+```{r}
+forest(meta_object, xlab = "Expected Heterozygosity (He)", leftlabs = "Study", leftcols = c("studlab"), rightlabs = c("He", "95% CI"), fontsize = 10, col.square = "blue", col.diamond = "red", col.square.lines = "black")
+```
+##The size of the plot is too large for and we cannot see some details. We can save it to our directory  then open the image.
+```{r}
+png("forest_plot2.png", width = 2000, height = 3000, res = 250)
+forest(meta_object, xlab = "Expected Heterozygosity (He)", leftlabs = "Study", leftcols = c("studlab"), rightlabs = c("He", "95% CI"), fontsize = 10, col.square = "blue", col.diamond = "red", col.square.lines = "black")
+dev.off()
+```
+## We can aslo proceed to test for the risk of bias using a funnel plot
+```{r}
+ funnel(meta_object, xlab = "Expected Heterozygosity(He)", ylab = "Standard Error", studlab = FALSE, cex.studlab = 0.6, pch = 19, col = "blue",)
+```
+##Egger's testfor asymetry. Meta cannot use the meta object with a subgroup
+```{r}
+meta_object_nosub <- metagen(TE = He_data$He, seTE = He_data$se, studlab = He_data$Study, sm = "He", common = FALSE, random = TRUE, method.tau = "REML")
+metabias(meta_object_nosub, method.bias = "linreg")
+```
+## Testing removing outliers and small-study effect (outliers and small studies i.e sample size < 100)
+```{r}
+He_data2 <- He_data[-c(20,33), ]
+meta_object2 <- metagen(TE = He_data2$He, seTE = He_data2$se, studlab = He_data2$Study, sm = "He", common = FALSE, random = TRUE, method.tau = "REML", data = He_data2, subgroup = Region)
+```
+## Plot the forest plot for the adjusted estimates
+```{r}
+png("forest_plot3.png", width = 2000, height = 3000, res = 250)
+forest(meta_object2, xlab = "Expected Heterozygosity (He)", leftlabs = "Study", leftcols = c("studlab"), rightlabs = c("He", "95% CI"), fontsize = 10, col.square = "blue", col.diamond = "red", col.square.lines = "black")
+dev.off()
+```
+## do a funnel plot and estimate eggers test for the new plot. We can also generate a new meta object without sub group to allow eggers test to run smoothly
+```{r}
+meta_object_nosub2 <- metagen(TE = He_data2$He, seTE = He_data2$se, studlab = He_data2$Study, sm = "He", common = FALSE, random = TRUE, method.tau = "REML", data = He_data2)
+metabias(meta_object_nosub2, method.bias = "linreg")
+```
+##plot the funnel plot
+```{r}
+funnel(meta_object_nosub2, xlab = "Expected Heterozygosity(He)", ylab = "Standard Error", studlab = FALSE, cex.studlab = 0.6, pch = 19, col = "blue",)
+```
+## We can plot the funnel plot separately for each marker
+```{r}
+He_data2_msp2 <- He_data2 %>% filter(Markers == "msp2")
+He_data2_am1 <- He_data2 %>% filter(Markers == "ama1")
+He_data2_microsatellites <- He_data2 %>% filter(Markers == "Microsatellites")
+```
+##Create a metaobject for each marker
+```{r}
+meta_object_msp2 <- metagen(TE = He_data2_msp2$He, seTE = He_data2_msp2$se, studlab = He_data2_msp2$Study, sm = "He", common = FALSE, random = TRUE, method.tau = "REML", data = He_data2_msp2)
+meta_object_microsatellites <- metagen(TE = He_data2_microsatellites$He, seTE = He_data2_microsatellites$se, studlab = He_data2_microsatellites$Study, sm = "He", common = FALSE, random = TRUE, method.tau = "REML", data = He_data2_microsatellites)
+meta_object_ama1 <- metagen(TE = He_data2_ama1$He, seTE = He_data2_ama1$se, studlab = He_data2_ama1$Study, sm = "He", common = FALSE, random = TRUE, method.tau = "REML", data = He_data2_ama1)
+```
+## Plot the funnel plot for each marker
+```{r}
+funnel(meta_object_microsatellites, xlab = "Expected Heterozygosity(He)", ylab = "Standard Error", studlab = FALSE, cex.studlab = 0.6, pch = 19, col = "blue",)
+funnel(meta_object_msp2, xlab = "Expected Heterozygosity(He)", ylab = "Standard Error", studlab = FALSE, cex.studlab = 0.6, pch = 19, col = "blue",)
+funnel(meta_object_ama1, xlab = "Expected Heterozygosity(He)", ylab = "Standard Error", studlab = FALSE, cex.studlab = 0.6, pch = 19, col = "blue",)
+```
+##In the same way we can estimate eggers test for funnel plot assymetry
+```{r}
+metabias(meta_object_microsatellites, method.bias = "linreg")
+metabias(meta_object_msp2, method.bias = "linreg")
+metabias(meta_object_ama1, method.bias = "linreg")
+```
+
